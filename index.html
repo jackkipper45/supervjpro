@@ -1,22 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 	<head>
 		<meta charset="UTF-8" />
 		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>Document</title>
+		<title>PDF Compare Demo</title>
 		<link rel="stylesheet" href="./style.css" />
 	</head>
 	<body>
-		<main>
-			<section class="main">
-				<span>
-					<ul class="wheel"></ul>
-				</span>
-				<button class="btn--wheel">Quay thưởng</button>
+		<main class="app">
+			<header class="header">
+				<h1>Demo so sánh nhiều file PDF</h1>
+				<p>
+					Tải lên từ 2 file PDF trở lên, chọn một file làm bản gốc và xem khác biệt nội dung chữ.
+				</p>
+			</header>
+
+			<section class="panel controls">
+				<label class="file-input">
+					<span>Chọn các file PDF</span>
+					<input id="pdfFiles" type="file" accept="application/pdf" multiple />
+				</label>
+
+				<div class="control-row">
+					<label for="baselineSelect">File gốc (baseline)</label>
+					<select id="baselineSelect" disabled>
+						<option>Chưa có file</option>
+					</select>
+				</div>
+
+				<button id="compareBtn" disabled>So sánh ngay</button>
+				<p id="status" class="status">Hãy tải lên tối thiểu 2 file PDF.</p>
 			</section>
-			<h1 class="msg"></h1>
+
+			<section class="panel">
+				<h2>Kết quả so sánh</h2>
+				<div id="results" class="results empty">
+					Chưa có kết quả.
+				</div>
+			</section>
 		</main>
-		<script src="./main.js"></script>
+
+		<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs" type="module"></script>
+		<script src="./main.js" type="module"></script>
 	</body>
 </html>
