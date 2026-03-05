@@ -1,203 +1,162 @@
-(() => {
-	const $ = document.querySelector.bind(document);
+import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs';
 
-	let timeRotate = 7000; //7 giây
-	let currentRotate = 0;
-	let isRotating = false;
-	const wheel = $('.wheel');
-	const btnWheel = $('.btn--wheel');
-	const showMsg = $('.msg');
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+	'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs';
 
-	//=====< Danh sách phần thưởng >=====
-	const listGift = [
-		{
-			text: '1',
-			percent: 5 / 100,
-		},
-		{
-			text: '2',
-			percent: 5 / 100,
-		},
-		{
-			text: '3',
-			percent: 5 / 100,
-		},
-		{
-			text: '4',
-			percent: 5 / 100,
-		},
-		{
-			text: '5',
-			percent: 5 / 100,
-		},
-		{
-			text: '6',
-			percent: 5 / 100,
-		},
-		{
-			text: '7',
-			percent: 5 / 100,
-		},
-		{
-			text: '8',
-			percent: 5 /100,
-		},
-        {
-			text: '8',
-			percent: 5 /100,
-		},
-        {
-			text: '9',
-			percent: 5 /100,
-		},
-        {
-			text: '10',
-			percent: 5 /100,
-		},
-        {
-			text: '11',
-			percent: 5 /100,
-		},
-        {
-			text: '12',
-			percent: 5 /100,
-		},
-        {
-			text: '13',
-			percent: 5 /100,
-		},
-        {
-			text: '14',
-			percent: 5 /100,
-		},
-        {
-			text: '15',
-			percent: 5 /100,
-		},
-        {
-			text: '16',
-			percent: 5 /100,
-		},
-        {
-			text: '17',
-			percent: 5 /100,
-		},
-        {
-			text: '18',
-			percent: 5 /100,
-		},
-        {
-			text: '19',
-			percent: 5 /100,
-		},
-        {
-			text: '20',
-			percent: 1 /100,
-		},
-        {
-			text: '21',
-			percent: 4 /100,
-		},
-	];
+const fileInput = document.querySelector('#pdfFiles');
+const baselineSelect = document.querySelector('#baselineSelect');
+const compareBtn = document.querySelector('#compareBtn');
+const statusEl = document.querySelector('#status');
+const resultsEl = document.querySelector('#results');
 
-	//=====< Số lượng phần thưởng >=====
-	const size = listGift.length;
+let loadedFiles = [];
 
-	//=====< Số đo góc của 1 phần thưởng chiếm trên hình tròn >=====
-	const rotate = 360 / size;
+const normalizeLine = line => line.replace(/\s+/g, ' ').trim();
 
-	//=====< Số đo góc cần để tạo độ nghiêng, 90 độ trừ đi góc của 1 phần thưởng chiếm >=====
-	const skewY = 90 - rotate;
+async function extractPdfText(file) {
+	const data = await file.arrayBuffer();
+	const loadingTask = pdfjsLib.getDocument({ data });
+	const pdf = await loadingTask.promise;
+	const pageTexts = [];
 
-	listGift.map((item, index) => {
-		//=====< Tạo thẻ li >=====
-		const elm = document.createElement('li');
+	for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
+		const page = await pdf.getPage(pageNum);
+		const content = await page.getTextContent();
+		const line = content.items
+			.map(item => item.str)
+			.join(' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+		pageTexts.push(line);
+	}
 
-		//=====< Xoay và tạo độ nghiêng cho các thẻ li >=====
-		elm.style.transform = `rotate(${
-			rotate * index
-		}deg) skewY(-${skewY}deg)`;
+	const allText = pageTexts.join('\n');
+	const lines = allText
+		.split(/[.!?\n]+/)
+		.map(normalizeLine)
+		.filter(Boolean);
 
-		//=====< Thêm background-color so le nhau và căn giữa cho các thẻ text>=====
-		if (index % 2 == 0) {
-			elm.innerHTML = `<p style="transform: skewY(${skewY}deg) rotate(${
-				rotate / 2
-			}deg);" class="text text-1">
-			<b>${item.text}</b>
-		</p>`;
-		} else {
-			elm.innerHTML = `<p style="transform: skewY(${skewY}deg) rotate(${
-				rotate / 2
-			}deg);" class="text text-2">
-		<b>${item.text}</b>
-		</p>`;
-		}
-
-		//=====< Thêm vào thẻ ul >=====
-		wheel.appendChild(elm);
-	});
-
-	/********** Hàm bắt đầu **********/
-	const start = () => {
-		showMsg.innerHTML = '';
-		isRotating = true;
-		//=====< Lấy 1 số ngầu nhiên 0 -> 1 >=====
-		const random = Math.random();
-
-		//=====< Gọi hàm lấy phần thưởng >=====
-		const gift = getGift(random);
-
-		//=====< Số vòng quay: 360 độ = 1 vòng (Góc quay hiện tại) >=====
-		currentRotate += 360 * 10;
-
-		//=====< Gọi hàm quay >=====
-		rotateWheel(currentRotate, gift.index);
-
-		//=====< Gọi hàm in ra màn hình >=====
-		showGift(gift);
+	return {
+		name: file.name,
+		pages: pdf.numPages,
+		lines,
 	};
+}
 
-	/********** Hàm quay vòng quay **********/
-	const rotateWheel = (currentRotate, index) => {
-		$('.wheel').style.transform = `rotate(${
-			//=====< Góc quay hiện tại trừ góc của phần thưởng>=====
-			//=====< Trừ tiếp cho một nửa góc của 1 phần thưởng để đưa mũi tên về chính giữa >=====
-			currentRotate - index * rotate - rotate / 2
-		}deg)`;
+function computeDiff(baseLines, targetLines) {
+	const baseSet = new Set(baseLines);
+	const targetSet = new Set(targetLines);
+
+	const removed = baseLines.filter(line => !targetSet.has(line));
+	const added = targetLines.filter(line => !baseSet.has(line));
+
+	return {
+		added,
+		removed,
 	};
+}
 
-	/********** Hàm lấy phần thưởng **********/
-	const getGift = randomNumber => {
-		let currentPercent = 0;
-		let list = [];
+function renderResults(baselineName, comparisons) {
+	if (!comparisons.length) {
+		resultsEl.className = 'results empty';
+		resultsEl.textContent = 'Không có file nào để so sánh với baseline.';
+		return;
+	}
 
-		listGift.forEach((item, index) => {
-			//=====< Cộng lần lượt phần trăm trúng của các phần thưởng >=====
-			currentPercent += item.percent;
+	resultsEl.className = 'results';
+	resultsEl.innerHTML = `
+		<div class="baseline-card">
+			<strong>Baseline:</strong> ${baselineName}
+		</div>
+		${comparisons
+			.map(
+				item => `
+					<article class="result-card">
+						<h3>${item.name}</h3>
+						<p>Trang: ${item.pages} | +${item.diff.added.length} câu thêm | -${item.diff.removed.length} câu bị bỏ</p>
+						<div class="diff-grid">
+							<section>
+								<h4>Câu thêm mới</h4>
+								<ul>
+									${(item.diff.added.slice(0, 8) || [])
+										.map(line => `<li>${line}</li>`)
+										.join('') || '<li>Không phát hiện</li>'}
+								</ul>
+							</section>
+							<section>
+								<h4>Câu bị xóa</h4>
+								<ul>
+									${(item.diff.removed.slice(0, 8) || [])
+										.map(line => `<li>${line}</li>`)
+										.join('') || '<li>Không phát hiện</li>'}
+								</ul>
+							</section>
+						</div>
+					</article>
+				`,
+			)
+			.join('')}
+	`;
+}
 
-			//=====< Số ngẫu nhiên nhỏ hơn hoặc bằng phần trăm hiện tại thì thêm phần thưởng vào danh sách >=====
-			if (randomNumber <= currentPercent) {
-				list.push({ ...item, index });
-			}
-		});
+function updateStatus(message, isError = false) {
+	statusEl.textContent = message;
+	statusEl.classList.toggle('error', isError);
+}
 
-		//=====< Phần thưởng đầu tiên trong danh sách là phần thưởng quay được>=====
-		return list[0];
-	};
+fileInput.addEventListener('change', () => {
+	const files = Array.from(fileInput.files || []);
+	loadedFiles = files;
 
-	/********** In phần thưởng ra màn hình **********/
-	const showGift = gift => {
-		let timer = setTimeout(() => {
-			isRotating = false;
+	if (files.length < 2) {
+		baselineSelect.innerHTML = '<option>Chưa có file</option>';
+		baselineSelect.disabled = true;
+		compareBtn.disabled = true;
+		updateStatus('Hãy tải lên tối thiểu 2 file PDF.');
+		return;
+	}
 
-			showMsg.innerHTML = `Chúc mừng bạn đã nhận được "${gift.text}"`;
+	baselineSelect.innerHTML = files
+		.map((file, index) => `<option value="${index}">${file.name}</option>`)
+		.join('');
 
-			clearTimeout(timer);
-		}, timeRotate);
-	};
+	baselineSelect.disabled = false;
+	compareBtn.disabled = false;
+	updateStatus(`Đã tải ${files.length} file. Chọn baseline rồi bấm "So sánh ngay".`);
+});
 
-	/********** Sự kiện click button start **********/
-	btnWheel.addEventListener('click', () => {
-		!isRotating && start();
-	});
-})();
+compareBtn.addEventListener('click', async () => {
+	if (loadedFiles.length < 2) {
+		updateStatus('Cần ít nhất 2 file PDF để so sánh.', true);
+		return;
+	}
+
+	compareBtn.disabled = true;
+	updateStatus('Đang đọc nội dung PDF, vui lòng chờ...');
+	resultsEl.className = 'results empty';
+	resultsEl.textContent = 'Đang xử lý...';
+
+	try {
+		const parsed = await Promise.all(loadedFiles.map(file => extractPdfText(file)));
+		const baselineIndex = Number(baselineSelect.value || 0);
+		const baseline = parsed[baselineIndex];
+		const comparisons = parsed
+			.map((item, index) => ({ item, index }))
+			.filter(({ index }) => index !== baselineIndex)
+			.map(({ item }) => ({
+				name: item.name,
+				pages: item.pages,
+				diff: computeDiff(baseline.lines, item.lines),
+			}));
+
+		renderResults(baseline.name, comparisons);
+		updateStatus('So sánh hoàn tất. Đây là bản demo text-diff cơ bản.');
+	} catch (error) {
+		console.error(error);
+		resultsEl.className = 'results empty';
+		resultsEl.textContent = 'Không thể đọc một hoặc nhiều file PDF.';
+		updateStatus('Lỗi khi xử lý PDF. Hãy thử file khác hoặc PDF có text layer.', true);
+	} finally {
+		compareBtn.disabled = false;
+	}
+});
